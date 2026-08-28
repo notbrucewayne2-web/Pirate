@@ -1,0 +1,1215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pirate Seas</title>
+<style>
+  :root {
+    --ink: #eaf2f6;
+    --gold: #f0c85a;
+    --hp: #d94b4b;
+    --panel-bg: rgba(8, 22, 34, 0.72);
+    --panel-border: rgba(240, 200, 90, 0.35);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #041826; overflow: hidden;
+    font-family: 'Trebuchet MS', 'Segoe UI', Verdana, sans-serif;
+    color: var(--ink);
+  }
+  #game { position: fixed; inset: 0; display: block; cursor: crosshair; }
+
+  .panel {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+    backdrop-filter: blur(2px);
+  }
+
+  #hud {
+    position: fixed; top: 14px; left: 14px;
+    padding: 10px 14px; min-width: 220px;
+    pointer-events: none;
+  }
+  #hud .shipName { font-size: 16px; font-weight: bold; color: var(--gold); letter-spacing: 0.5px; margin-bottom: 6px; }
+  #hud .row { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; }
+  #hpBarOuter { width: 160px; height: 14px; background: rgba(0,0,0,0.4); border-radius: 7px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2); }
+  #hpBarInner { height: 100%; width: 100%; background: linear-gradient(90deg,#7de37d,#3fa93f); transition: width 0.15s ease, background 0.3s ease; }
+  #goldRow canvas { vertical-align: middle; }
+  #goldVal { font-weight: bold; color: var(--gold); font-size: 14px; }
+
+  #minimapWrap {
+    position: fixed; bottom: 14px; right: 14px;
+    padding: 6px; pointer-events: none;
+  }
+  #minimap { display: block; border-radius: 6px; }
+  #minimapLabel { text-align: center; font-size: 10px; letter-spacing: 1px; color: #bcd; opacity: 0.8; margin-top: 3px; }
+
+  #dockPrompt {
+    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
+    padding: 8px 18px; font-size: 14px; display: none;
+    color: var(--gold); font-weight: bold;
+  }
+
+  #combatBanner {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    padding: 6px 16px; font-size: 13px; color: #ffb3b3; display: none;
+    letter-spacing: 0.5px;
+  }
+
+  #toastWrap {
+    position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    pointer-events: none; z-index: 5;
+  }
+  .toast { padding: 5px 12px; font-size: 13px; color: var(--gold); opacity: 0.95; animation: fadeUp 2.2s ease forwards; }
+  @keyframes fadeUp { 0% { opacity: 0; transform: translateY(6px);} 15% {opacity:1; transform:translateY(0);} 75% {opacity:1;} 100% {opacity:0; transform: translateY(-14px);} }
+
+  .overlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(2, 10, 18, 0.72); z-index: 20;
+  }
+  .hidden { display: none !important; }
+
+  #startScreen .card { max-width: 560px; padding: 32px 36px; text-align: center; }
+  #startScreen h1 { margin: 0 0 6px; font-size: 40px; color: var(--gold); text-shadow: 0 2px 6px rgba(0,0,0,0.5); letter-spacing: 1px; }
+  #startScreen p.tagline { margin: 0 0 20px; color: #bcd; font-size: 14px; }
+  #startScreen .howto { text-align: left; background: rgba(0,0,0,0.25); border-radius: 8px; padding: 14px 18px; font-size: 13px; line-height: 1.7; margin-bottom: 22px; }
+  #startScreen .howto b { color: var(--gold); }
+  #setSailBtn {
+    background: linear-gradient(180deg, #f0c85a, #c99a2e);
+    border: none; color: #2a1a00; font-weight: bold; font-size: 17px;
+    padding: 12px 34px; border-radius: 8px; cursor: pointer; letter-spacing: 0.5px;
+    box-shadow: 0 4px 0 #8a6b1f, 0 6px 14px rgba(0,0,0,0.4);
+  }
+  #setSailBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #8a6b1f; }
+
+  #shopOverlay .card { width: 480px; max-width: 92vw; padding: 22px 26px; }
+  #shopOverlay h2 { margin: 0 0 2px; color: var(--gold); font-size: 22px; }
+  #shopOverlay .sub { color: #9fc; opacity: 0.8; font-size: 12px; margin-bottom: 14px; }
+  .upRow {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 4px; border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .upRow:last-of-type { border-bottom: none; }
+  .upInfo .name { font-size: 14px; font-weight: bold; }
+  .upInfo .desc { font-size: 11px; color: #9fb8c9; margin-top: 2px; }
+  .buyBtn {
+    background: #f0c85a; border: none; color: #2a1a00; font-weight: bold;
+    padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 12px; white-space: nowrap;
+  }
+  .buyBtn:disabled { background: #4a4a4a; color: #999; cursor: not-allowed; }
+  #tierRow { margin-top: 6px; padding-top: 14px; border-top: 2px solid var(--panel-border); }
+  #closeShopBtn {
+    margin-top: 16px; width: 100%; background: transparent; border: 1px solid var(--panel-border);
+    color: var(--ink); padding: 9px; border-radius: 6px; cursor: pointer; font-size: 13px;
+  }
+
+  #respawnMsg .card { padding: 24px 40px; text-align: center; }
+  #respawnMsg h2 { color: var(--hp); margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="panel">
+  <div class="shipName" id="shipNameLabel">Sloop</div>
+  <div class="row">
+    <div id="hpBarOuter"><div id="hpBarInner"></div></div>
+    <span id="hpText" style="font-size:11px;color:#cfe;">100/100</span>
+  </div>
+  <div class="row" id="goldRow">
+    <canvas id="coinIcon" width="16" height="16"></canvas>
+    <span id="goldVal">0</span>
+    <span style="opacity:0.6;font-size:11px;">gold</span>
+  </div>
+</div>
+
+<div id="minimapWrap" class="panel">
+  <canvas id="minimap" width="170" height="170"></canvas>
+  <div id="minimapLabel">CHART</div>
+</div>
+
+<div id="dockPrompt" class="panel">Press E to dock</div>
+<div id="combatBanner" class="panel">Under Fire</div>
+<div id="toastWrap"></div>
+
+<div id="startScreen" class="overlay">
+  <div class="card panel">
+    <h1>PIRATE SEAS</h1>
+    <p class="tagline">Sail. Raid. Upgrade. Dominate the open water.</p>
+    <div class="howto">
+      <div><b>W / Up</b> &mdash; sail forward &nbsp; <b>S / Down</b> &mdash; reverse</div>
+      <div><b>A/D or Left/Right</b> &mdash; turn the helm</div>
+      <div><b>Space</b> &mdash; fire broadside cannons (whichever side faces a target)</div>
+      <div><b>E</b> &mdash; dock at a cleared island to upgrade your ship</div>
+      <div style="margin-top:8px;">Sink enemy ships and raid island garrisons for gold, then spend it on hull, cannons, sails, and whole new ships. There is no end &mdash; just get stronger.</div>
+    </div>
+    <button id="setSailBtn">Set Sail</button>
+  </div>
+</div>
+
+<div id="shopOverlay" class="overlay hidden">
+  <div class="card panel">
+    <h2 id="shopIslandName">Island Shipwright</h2>
+    <div class="sub">Spend your gold, captain. <span id="shopGold">0</span> gold in the hold.</div>
+    <div id="upgradeList"></div>
+    <div id="tierRow" class="upRow">
+      <div class="upInfo">
+        <div class="name" id="tierName">Upgrade Ship &mdash; Brigantine</div>
+        <div class="desc" id="tierDesc">A bigger hull, harder cannons, more speed.</div>
+      </div>
+      <button class="buyBtn" id="tierBuyBtn">Buy</button>
+    </div>
+    <button id="closeShopBtn">Set Sail (Esc)</button>
+  </div>
+</div>
+
+<div id="respawnMsg" class="overlay hidden">
+  <div class="card panel">
+    <h2>Your Ship Was Sunk!</h2>
+    <div style="font-size:13px;color:#cde;">Limping back to the shipyard&hellip;</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* =========================================================================
+   CONFIG
+   ========================================================================= */
+const WORLD_W = 4400, WORLD_H = 4400;
+const MAX_ENEMIES = 13;
+const ISLAND_COUNT = 7;
+const ROCK_COUNT = 16;
+const RESPAWN_COOLDOWN = 180; // seconds before a cleared island's defenders regrow
+
+const SHIP_TIERS = [
+  { name: "Sloop", maxHp: 100, maxSpeed: 150, accel: 100, turnRate: 2.3, length: 42, width: 19,
+    cannonDamage: 10, cannonReload: 1.55, cannonRange: 250, hull: "#8a5a34", deck:"#6b4324", nextCost: 0 },
+  { name: "Brigantine", maxHp: 220, maxSpeed: 178, accel: 118, turnRate: 1.95, length: 58, width: 25,
+    cannonDamage: 16, cannonReload: 1.3, cannonRange: 295, hull: "#6b4a8a", deck:"#4f3768", nextCost: 900 },
+  { name: "Galleon", maxHp: 400, maxSpeed: 200, accel: 128, turnRate: 1.6, length: 76, width: 32,
+    cannonDamage: 26, cannonReload: 1.05, cannonRange: 340, hull: "#2f5b8a", deck:"#234368", nextCost: 2600 },
+];
+
+const ENEMY_TIERS = [
+  { key: "sloop", name: "Pirate Sloop", hp: 42, maxSpeed: 118, accel: 85, turnRate: 2.1, length: 38, width: 17,
+    cannonDamage: 8, cannonReload: 1.85, cannonRange: 210, hull: "#5a5148", deck:"#3d372f", goldMin: 12, goldMax: 24, weight: 62 },
+  { key: "brig", name: "Pirate Brig", hp: 95, maxSpeed: 138, accel: 100, turnRate: 1.85, length: 54, width: 23,
+    cannonDamage: 14, cannonReload: 1.45, cannonRange: 255, hull: "#6e2a2a", deck:"#4a1c1c", goldMin: 32, goldMax: 58, weight: 30 },
+  { key: "warship", name: "Pirate Warship", hp: 210, maxSpeed: 112, accel: 95, turnRate: 1.5, length: 72, width: 30,
+    cannonDamage: 24, cannonReload: 1.1, cannonRange: 300, hull: "#241c2e", deck:"#150f1c", goldMin: 90, goldMax: 150, weight: 8 },
+];
+
+const UPGRADES = [
+  { key: "hull", name: "Reinforced Hull", desc: "+18 max HP", baseCost: 45, maxLevel: 6 },
+  { key: "dmg", name: "Heavier Shot", desc: "+3 cannon damage", baseCost: 55, maxLevel: 6 },
+  { key: "reload", name: "Drilled Gun Crew", desc: "-8% reload time", baseCost: 65, maxLevel: 6 },
+  { key: "range", name: "Long Barrels", desc: "+22 cannon range", baseCost: 50, maxLevel: 6 },
+  { key: "speed", name: "Fuller Sails", desc: "+7% speed & turning", baseCost: 60, maxLevel: 6 },
+];
+
+/* =========================================================================
+   UTILITIES
+   ========================================================================= */
+const TAU = Math.PI * 2;
+function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+function randRange(a, b) { return a + Math.random() * (b - a); }
+function randInt(a, b) { return Math.floor(randRange(a, b + 1)); }
+function dist2(x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1; return dx * dx + dy * dy; }
+function dist(x1, y1, x2, y2) { return Math.sqrt(dist2(x1, y1, x2, y2)); }
+function normAngle(a) { a = a % TAU; if (a > Math.PI) a -= TAU; if (a < -Math.PI) a += TAU; return a; }
+function angleTo(x1, y1, x2, y2) { return Math.atan2(y2 - y1, x2 - x1); }
+function turnToward(current, target, maxDelta) {
+  const diff = normAngle(target - current);
+  if (Math.abs(diff) <= maxDelta) return target;
+  return current + Math.sign(diff) * maxDelta;
+}
+function weightedPick(items) {
+  const total = items.reduce((s, i) => s + i.weight, 0);
+  let r = Math.random() * total;
+  for (const it of items) { if (r < it.weight) return it; r -= it.weight; }
+  return items[items.length - 1];
+}
+function pickCost(base, level) { return Math.round(base * Math.pow(level + 1, 1.55)); }
+
+/* =========================================================================
+   CANVAS / VIEWPORT
+   ========================================================================= */
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+let W = 0, H = 0;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener("resize", resize);
+resize();
+
+/* =========================================================================
+   INPUT
+   ========================================================================= */
+const keys = {};
+window.addEventListener("keydown", (e) => {
+  keys[e.code] = true;
+  if (e.code === "Space") e.preventDefault();
+  if (e.code === "KeyE") tryDock();
+  if (e.code === "Escape") closeShop();
+});
+window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+function isDown(...codes) { return codes.some((c) => keys[c]); }
+
+/* =========================================================================
+   GAME STATE
+   ========================================================================= */
+let gameState = "start"; // start | playing | shop | respawning
+let worldTime = 0;
+let camX = 0, camY = 0;
+let shake = 0;
+
+const player = {
+  x: WORLD_W / 2, y: WORLD_H / 2, angle: -Math.PI / 2,
+  vx: 0, vy: 0, tier: 0, hp: 0, maxHp: 0, gold: 0,
+  reloadL: 0, reloadR: 0, invuln: 0,
+  upgrades: { hull: 0, dmg: 0, reload: 0, range: 0, speed: 0 },
+};
+
+function playerStats() {
+  const base = SHIP_TIERS[player.tier];
+  const up = player.upgrades;
+  const speedMul = 1 + up.speed * 0.07;
+  return {
+    maxHp: base.maxHp + up.hull * 18,
+    maxSpeed: base.maxSpeed * speedMul,
+    accel: base.accel * speedMul,
+    turnRate: base.turnRate * (1 + up.speed * 0.05),
+    cannonDamage: base.cannonDamage + up.dmg * 3,
+    cannonReload: base.cannonReload * Math.pow(0.92, up.reload),
+    cannonRange: base.cannonRange + up.range * 22,
+    length: base.length, width: base.width, hull: base.hull, deck: base.deck,
+  };
+}
+
+function resetPlayerForNewShip(keepGold) {
+  const gold = keepGold ? player.gold : player.gold;
+  const st = playerStats();
+  player.maxHp = st.maxHp;
+  player.hp = st.maxHp;
+  player.gold = gold;
+}
+
+let enemies = [];
+let islands = [];
+let projectiles = [];
+let pickups = [];
+let particles = [];
+let rocks = [];
+let toastWrap = document.getElementById("toastWrap");
+
+/* =========================================================================
+   WORLD GENERATION
+   ========================================================================= */
+function genWorld() {
+  islands = [];
+  let tries = 0;
+  while (islands.length < ISLAND_COUNT && tries < 4000) {
+    tries++;
+    const x = randRange(300, WORLD_W - 300);
+    const y = randRange(300, WORLD_H - 300);
+    const dCenter = dist(x, y, WORLD_W / 2, WORLD_H / 2);
+    if (dCenter < 550) continue;
+    let ok = true;
+    for (const isl of islands) if (dist(x, y, isl.x, isl.y) < 900) { ok = false; break; }
+    if (!ok) continue;
+    const radius = randRange(95, 165);
+    const danger = clamp(Math.round((dCenter / (WORLD_W * 0.75)) * 4), 1, 4); // 1..4
+    islands.push(makeIsland(x, y, radius, danger));
+  }
+
+  rocks = [];
+  tries = 0;
+  while (rocks.length < ROCK_COUNT && tries < 3000) {
+    tries++;
+    const x = randRange(150, WORLD_W - 150);
+    const y = randRange(150, WORLD_H - 150);
+    if (dist(x, y, WORLD_W / 2, WORLD_H / 2) < 420) continue;
+    let ok = true;
+    for (const isl of islands) if (dist(x, y, isl.x, isl.y) < isl.radius + 160) { ok = false; break; }
+    if (!ok) continue;
+    rocks.push({ x, y, r: randRange(18, 34), rot: randRange(0, TAU) });
+  }
+}
+
+function makeIsland(x, y, radius, danger) {
+  const isl = {
+    x, y, radius, danger, cleared: false, respawnTimer: 0,
+    guardShips: [], cannons: [], name: islandName(),
+    palmSeed: randRange(0, 1000),
+  };
+  spawnIslandDefenders(isl);
+  return isl;
+}
+
+const ISLAND_NAMES = ["Skull Cay", "Rumrunner Isle", "Widow's Rest", "Kraken Shoal", "Gallows Point",
+  "Serpent Cay", "Blackwater Isle", "Doubloon Reef", "Tortuga Spit", "Raven's Hollow"];
+function islandName() {
+  const n = ISLAND_NAMES[randInt(0, ISLAND_NAMES.length - 1)];
+  return n;
+}
+
+function spawnIslandDefenders(isl) {
+  isl.guardShips = [];
+  isl.cannons = [];
+  const guardCount = clamp(isl.danger, 1, 3);
+  for (let i = 0; i < guardCount; i++) {
+    const a = randRange(0, TAU);
+    const r = isl.radius + randRange(60, 110);
+    const gx = isl.x + Math.cos(a) * r, gy = isl.y + Math.sin(a) * r;
+    const tierIdx = isl.danger >= 3 && Math.random() < 0.4 ? 1 : 0;
+    isl.guardShips.push(makeEnemy(gx, gy, tierIdx, { anchorX: isl.x, anchorY: isl.y, leash: isl.radius + 260, isGuard: true }));
+  }
+  const cannonCount = isl.danger >= 2 ? 2 : 1;
+  for (let i = 0; i < cannonCount; i++) {
+    const a = (i / cannonCount) * TAU + randRange(0, 1);
+    const cx = isl.x + Math.cos(a) * (isl.radius + 8);
+    const cy = isl.y + Math.sin(a) * (isl.radius + 8);
+    isl.cannons.push({ x: cx, y: cy, hp: 55 + isl.danger * 15, maxHp: 55 + isl.danger * 15, reload: 0, range: 260 + isl.danger * 15, dmg: 9 + isl.danger * 3 });
+  }
+  isl.cleared = false;
+}
+
+function islandDefendersAlive(isl) {
+  return isl.guardShips.some((g) => !g.dead) || isl.cannons.some((c) => c.hp > 0);
+}
+
+/* =========================================================================
+   SHIP / ENEMY FACTORY
+   ========================================================================= */
+let idCounter = 1;
+function makeEnemy(x, y, tierIdx, opts) {
+  opts = opts || {};
+  const tier = ENEMY_TIERS[tierIdx];
+  return {
+    id: idCounter++, x, y, angle: randRange(0, TAU), vx: 0, vy: 0,
+    tierIdx, hp: tier.hp, maxHp: tier.hp, dead: false, sinking: false, sinkT: 0,
+    reloadL: 0, reloadR: 0,
+    state: "WANDER", waypoint: null, strafeDir: Math.random() < 0.5 ? 1 : -1, strafeTimer: randRange(2, 5),
+    anchorX: opts.anchorX !== undefined ? opts.anchorX : x,
+    anchorY: opts.anchorY !== undefined ? opts.anchorY : y,
+    leash: opts.leash !== undefined ? opts.leash : 1300,
+    isGuard: !!opts.isGuard,
+    wanderRadius: opts.isGuard ? 40 : randRange(250, 500),
+  };
+}
+
+function spawnRandomEnemy() {
+  if (enemies.length >= MAX_ENEMIES) return;
+  let x, y, tries = 0;
+  do {
+    x = randRange(200, WORLD_W - 200);
+    y = randRange(200, WORLD_H - 200);
+    tries++;
+  } while (dist(x, y, player.x, player.y) < 650 && tries < 30);
+  const distFromCenter = dist(x, y, WORLD_W / 2, WORLD_H / 2);
+  const farBias = clamp(distFromCenter / (WORLD_W * 0.7), 0, 1);
+  const tiers = ENEMY_TIERS.map((t, i) => ({ ...t, i, weight: t.weight + (i === 2 ? farBias * 40 : i === 1 ? farBias * 15 : 0) }));
+  const chosen = weightedPick(tiers);
+  enemies.push(makeEnemy(x, y, chosen.i, {}));
+}
+
+/* =========================================================================
+   COMBAT HELPERS (broadside logic shared by player / enemy ships)
+   ========================================================================= */
+const PROJECTILE_SPEED = 480;
+const BROADSIDE_MIN = 0.35;  // radians from dead-ahead/astern where cannons can't bear
+const BROADSIDE_MAX = Math.PI - 0.35;
+
+function sideAndBearing(shipAngle, sx, sy, tx, ty) {
+  const bearing = angleTo(sx, sy, tx, ty);
+  const rel = normAngle(bearing - shipAngle); // -PI..PI relative to heading
+  const mag = Math.abs(rel);
+  if (mag < BROADSIDE_MIN || mag > BROADSIDE_MAX) return null; // can't bear, bow/stern-on
+  return rel > 0 ? "right" : "left";
+}
+
+function firePlayerBroadsides(dt, stats) {
+  player.reloadL = Math.max(0, player.reloadL - dt);
+  player.reloadR = Math.max(0, player.reloadR - dt);
+  if (!isDown("Space")) return;
+  let target = null, bestD = Infinity;
+  for (const list of [enemies, ...islands.map((i) => i.guardShips)]) {
+    for (const e of list) {
+      if (e.dead || e.sinking) continue;
+      const d = dist(player.x, player.y, e.x, e.y);
+      if (d < stats.cannonRange && d < bestD) { bestD = d; target = e; }
+    }
+  }
+  for (const isl of islands) {
+    for (const c of isl.cannons) {
+      if (c.hp <= 0) continue;
+      const d = dist(player.x, player.y, c.x, c.y);
+      if (d < stats.cannonRange && d < bestD) { bestD = d; target = c; }
+    }
+  }
+  if (!target) return;
+  const side = sideAndBearing(player.angle, player.x, player.y, target.x, target.y);
+  if (!side) return;
+  if (side === "left" && player.reloadL <= 0) {
+    fireBroadside(player, "left", target, stats.cannonDamage, stats.cannonRange, "player");
+    player.reloadL = stats.cannonReload;
+  }
+  if (side === "right" && player.reloadR <= 0) {
+    fireBroadside(player, "right", target, stats.cannonDamage, stats.cannonRange, "player");
+    player.reloadR = stats.cannonReload;
+  }
+}
+
+function fireBroadside(ship, side, target, damage, range, faction) {
+  const perp = ship.angle + (side === "right" ? Math.PI / 2 : -Math.PI / 2);
+  const ox = ship.x + Math.cos(perp) * 14;
+  const oy = ship.y + Math.sin(perp) * 14;
+  const aim = angleTo(ox, oy, target.x, target.y) + randRange(-0.05, 0.05);
+  const d = Math.min(dist(ox, oy, target.x, target.y) + randRange(-10, 30), range);
+  projectiles.push({
+    x: ox, y: oy, vx: Math.cos(aim) * PROJECTILE_SPEED, vy: Math.sin(aim) * PROJECTILE_SPEED,
+    life: d / PROJECTILE_SPEED, damage, faction,
+  });
+  particles.push(makeSmoke(ox, oy));
+  if (faction === "player") shake = Math.max(shake, 2.5);
+}
+
+/* =========================================================================
+   PARTICLES / EFFECTS
+   ========================================================================= */
+function makeSmoke(x, y) { return { type: "smoke", x, y, r: 4, life: 0.5, maxLife: 0.5, dx: randRange(-8, 8), dy: randRange(-8, 8) }; }
+function makeSplash(x, y) { return { type: "splash", x, y, r: 2, life: 0.5, maxLife: 0.5 }; }
+function makeExplosion(x, y) { return { type: "explosion", x, y, r: 3, life: 0.45, maxLife: 0.45 }; }
+function makeSparkle(x, y) { return { type: "sparkle", x, y, r: 2, life: 0.6, maxLife: 0.6, dx: randRange(-20, 20), dy: randRange(-40, -10) }; }
+
+function updateParticles(dt) {
+  for (const p of particles) {
+    p.life -= dt;
+    if (p.type === "smoke") { p.x += p.dx * dt; p.y += p.dy * dt; p.r += dt * 18; }
+    if (p.type === "splash" || p.type === "explosion") p.r += dt * (p.type === "explosion" ? 90 : 55);
+    if (p.type === "sparkle") { p.x += p.dx * dt; p.y += p.dy * dt; p.dy += 60 * dt; }
+  }
+  particles = particles.filter((p) => p.life > 0);
+}
+
+function toast(msg) {
+  const el = document.createElement("div");
+  el.className = "toast panel";
+  el.textContent = msg;
+  toastWrap.appendChild(el);
+  setTimeout(() => el.remove(), 2300);
+}
+
+/* =========================================================================
+   PROJECTILES / DAMAGE
+   ========================================================================= */
+function updateProjectiles(dt) {
+  for (const pr of projectiles) {
+    pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.life -= dt;
+  }
+  const remaining = [];
+  for (const pr of projectiles) {
+    let hit = false;
+    if (pr.faction === "player") {
+      for (const e of enemies) if (!e.dead && !e.sinking && circleHit(pr, e, 20)) { hit = true; damageEnemy(e, pr.damage); break; }
+      if (!hit) for (const isl of islands) {
+        for (const g of isl.guardShips) if (!g.dead && !g.sinking && circleHit(pr, g, 20)) { hit = true; damageEnemy(g, pr.damage, isl); break; }
+        if (hit) break;
+        for (const c of isl.cannons) if (c.hp > 0 && circleHit(pr, c, 18)) { hit = true; damageCannon(c, pr.damage); break; }
+        if (hit) break;
+      }
+    } else {
+      if (player.invuln <= 0 && circleHit(pr, player, 20)) { hit = true; damagePlayer(pr.damage); }
+    }
+    if (hit) {
+      particles.push(makeExplosion(pr.x, pr.y));
+      shake = Math.max(shake, pr.faction === "player" ? 3 : 5);
+    } else if (pr.life <= 0) {
+      particles.push(makeSplash(pr.x, pr.y));
+    } else {
+      remaining.push(pr);
+    }
+  }
+  projectiles = remaining;
+}
+function circleHit(pr, target, r) { return dist2(pr.x, pr.y, target.x, target.y) < r * r; }
+
+function damageEnemy(e, dmg, isl) {
+  e.hp -= dmg;
+  if (e.hp <= 0 && !e.sinking) sinkEnemy(e, isl);
+}
+function damageCannon(c, dmg) {
+  c.hp -= dmg;
+  if (c.hp <= 0) { c.hp = 0; particles.push(makeExplosion(c.x, c.y)); }
+}
+function damagePlayer(dmg) {
+  player.hp -= dmg;
+  shake = Math.max(shake, 6);
+  if (player.hp <= 0) killPlayer();
+}
+
+function sinkEnemy(e, isl) {
+  e.sinking = true; e.sinkT = 1.4;
+  const tier = ENEMY_TIERS[e.tierIdx];
+  const goldTotal = randInt(tier.goldMin, tier.goldMax);
+  const coins = randInt(2, 4);
+  for (let i = 0; i < coins; i++) {
+    pickups.push({ x: e.x + randRange(-20, 20), y: e.y + randRange(-20, 20), gold: Math.round(goldTotal / coins), bob: randRange(0, TAU) });
+  }
+  particles.push(makeExplosion(e.x, e.y));
+  if (isl) checkIslandCleared(isl);
+}
+
+function checkIslandCleared(isl) {
+  if (isl.cleared) return;
+  if (!islandDefendersAlive(isl)) {
+    isl.cleared = true;
+    isl.respawnTimer = RESPAWN_COOLDOWN;
+    const reward = 40 + isl.danger * 55;
+    player.gold += reward;
+    toast(`${isl.name} cleared! +${reward} gold`);
+  }
+}
+
+/* =========================================================================
+   PLAYER UPDATE
+   ========================================================================= */
+function updatePlayer(dt) {
+  const stats = playerStats();
+  player.invuln = Math.max(0, player.invuln - dt);
+  const turnInput = (isDown("KeyA", "ArrowLeft") ? -1 : 0) + (isDown("KeyD", "ArrowRight") ? 1 : 0);
+  const thrustInput = (isDown("KeyW", "ArrowUp") ? 1 : 0) - (isDown("KeyS", "ArrowDown") ? 1 : 0);
+
+  player.angle += turnInput * stats.turnRate * dt;
+
+  const ax = Math.cos(player.angle) * thrustInput * stats.accel;
+  const ay = Math.sin(player.angle) * thrustInput * stats.accel;
+  player.vx += ax * dt; player.vy += ay * dt;
+
+  const drag = Math.pow(0.35, dt); // exponential-ish drag independent of framerate
+  player.vx *= drag; player.vy *= drag;
+
+  const speed = Math.hypot(player.vx, player.vy);
+  if (speed > stats.maxSpeed) { const s = stats.maxSpeed / speed; player.vx *= s; player.vy *= s; }
+
+  player.x += player.vx * dt; player.y += player.vy * dt;
+  player.x = clamp(player.x, 20, WORLD_W - 20);
+  player.y = clamp(player.y, 20, WORLD_H - 20);
+
+  resolveRockCollision(player, 16);
+  firePlayerBroadsides(dt, stats);
+
+  player.maxHp = stats.maxHp;
+  if (player.hp > player.maxHp) player.hp = player.maxHp;
+}
+
+function resolveRockCollision(entity, radius) {
+  for (const r of rocks) {
+    const d = dist(entity.x, entity.y, r.x, r.y);
+    const minD = r.r + radius;
+    if (d < minD && d > 0.001) {
+      const push = (minD - d);
+      const nx = (entity.x - r.x) / d, ny = (entity.y - r.y) / d;
+      entity.x += nx * push; entity.y += ny * push;
+      if (entity.vx !== undefined) { entity.vx *= 0.4; entity.vy *= 0.4; }
+    }
+  }
+}
+
+function killPlayer() {
+  gameState = "respawning";
+  document.getElementById("respawnMsg").classList.remove("hidden");
+  setTimeout(() => {
+    player.x = WORLD_W / 2; player.y = WORLD_H / 2; player.angle = -Math.PI / 2;
+    player.vx = 0; player.vy = 0;
+    player.gold = Math.round(player.gold * 0.75);
+    const stats = playerStats();
+    player.maxHp = stats.maxHp; player.hp = stats.maxHp;
+    player.invuln = 3;
+    document.getElementById("respawnMsg").classList.add("hidden");
+    gameState = "playing";
+  }, 1400);
+}
+
+/* =========================================================================
+   ENEMY / GUARD AI
+   ========================================================================= */
+const DETECTION_RADIUS = 480;
+
+function updateShipAI(e, dt, tierIdx) {
+  const tier = ENEMY_TIERS[tierIdx];
+  const dToPlayer = dist(e.x, e.y, player.x, player.y);
+  const dFromAnchor = dist(e.x, e.y, e.anchorX, e.anchorY);
+
+  let desiredHeading = e.angle;
+  let thrustScale = 0;
+
+  if (dFromAnchor > e.leash && e.state !== "RETURN") e.state = "RETURN";
+  if (e.state === "RETURN") {
+    desiredHeading = angleTo(e.x, e.y, e.anchorX, e.anchorY);
+    thrustScale = 1;
+    if (dFromAnchor < e.leash * 0.5) e.state = "WANDER";
+  } else if (dToPlayer < tier.cannonRange * 1.05 && gameState === "playing") {
+    e.state = "ENGAGE";
+  } else if (dToPlayer < DETECTION_RADIUS && gameState === "playing") {
+    e.state = "CHASE";
+  } else if (e.state === "ENGAGE" || e.state === "CHASE") {
+    e.state = "WANDER";
+  }
+
+  if (e.state === "ENGAGE") {
+    e.strafeTimer -= dt;
+    if (e.strafeTimer <= 0) { e.strafeDir *= -1; e.strafeTimer = randRange(2.5, 5); }
+    const bearing = angleTo(e.x, e.y, player.x, player.y);
+    desiredHeading = bearing + e.strafeDir * (Math.PI / 2);
+    const engageDist = tier.cannonRange * 0.75;
+    if (dToPlayer > tier.cannonRange) thrustScale = 1;
+    else if (dToPlayer < engageDist * 0.55) thrustScale = -0.5;
+    else thrustScale = 0.7;
+  } else if (e.state === "CHASE") {
+    desiredHeading = angleTo(e.x, e.y, player.x, player.y);
+    thrustScale = 1;
+  } else if (e.state === "WANDER" || e.state === "RETURN") {
+    if (e.state === "WANDER") {
+      if (!e.waypoint || dist(e.x, e.y, e.waypoint.x, e.waypoint.y) < 40) {
+        const a = randRange(0, TAU);
+        const r = randRange(0, e.wanderRadius);
+        e.waypoint = { x: clamp(e.anchorX + Math.cos(a) * r, 40, WORLD_W - 40), y: clamp(e.anchorY + Math.sin(a) * r, 40, WORLD_H - 40) };
+      }
+      desiredHeading = angleTo(e.x, e.y, e.waypoint.x, e.waypoint.y);
+      thrustScale = 0.55;
+    }
+  }
+
+  e.angle = turnToward(e.angle, desiredHeading, tier.turnRate * dt);
+  const ax = Math.cos(e.angle) * thrustScale * tier.accel;
+  const ay = Math.sin(e.angle) * thrustScale * tier.accel;
+  e.vx += ax * dt; e.vy += ay * dt;
+  const drag = Math.pow(0.4, dt);
+  e.vx *= drag; e.vy *= drag;
+  const sp = Math.hypot(e.vx, e.vy);
+  if (sp > tier.maxSpeed) { const s = tier.maxSpeed / sp; e.vx *= s; e.vy *= s; }
+  e.x += e.vx * dt; e.y += e.vy * dt;
+  e.x = clamp(e.x, 20, WORLD_W - 20); e.y = clamp(e.y, 20, WORLD_H - 20);
+  resolveRockCollision(e, tier.width * 0.6);
+
+  e.reloadL = Math.max(0, e.reloadL - dt);
+  e.reloadR = Math.max(0, e.reloadR - dt);
+  if (dToPlayer < tier.cannonRange && player.invuln <= 0 && gameState === "playing") {
+    const side = sideAndBearing(e.angle, e.x, e.y, player.x, player.y);
+    if (side === "left" && e.reloadL <= 0) { fireBroadside(e, "left", player, tier.cannonDamage, tier.cannonRange, "enemy"); e.reloadL = tier.cannonReload; }
+    if (side === "right" && e.reloadR <= 0) { fireBroadside(e, "right", player, tier.cannonDamage, tier.cannonRange, "enemy"); e.reloadR = tier.cannonReload; }
+  }
+}
+
+function updateEnemies(dt) {
+  for (const e of enemies) {
+    if (e.sinking) { e.sinkT -= dt; if (e.sinkT <= 0) e.dead = true; continue; }
+    if (e.dead) continue;
+    updateShipAI(e, dt, e.tierIdx);
+  }
+  enemies = enemies.filter((e) => !e.dead);
+
+  for (const isl of islands) {
+    for (const g of isl.guardShips) {
+      if (g.sinking) { g.sinkT -= dt; if (g.sinkT <= 0) g.dead = true; continue; }
+      if (g.dead) continue;
+      updateShipAI(g, dt, g.tierIdx);
+    }
+    for (const c of isl.cannons) {
+      if (c.hp <= 0) continue;
+      c.reload = Math.max(0, c.reload - dt);
+      const d = dist(c.x, c.y, player.x, player.y);
+      if (d < c.range && c.reload <= 0 && player.invuln <= 0 && gameState === "playing") {
+        const aim = angleTo(c.x, c.y, player.x, player.y) + randRange(-0.04, 0.04);
+        projectiles.push({ x: c.x, y: c.y, vx: Math.cos(aim) * PROJECTILE_SPEED, vy: Math.sin(aim) * PROJECTILE_SPEED, life: d / PROJECTILE_SPEED, damage: c.dmg, faction: "enemy" });
+        particles.push(makeSmoke(c.x, c.y));
+        c.reload = 2.0 + randRange(-0.2, 0.3);
+      }
+    }
+    if (isl.cleared) {
+      isl.respawnTimer -= dt;
+      if (isl.respawnTimer <= 0) {
+        const stillDocking = gameState === "shop";
+        if (!stillDocking) { spawnIslandDefenders(isl); toast(`Defenders return to ${isl.name}`); }
+        else isl.respawnTimer = 5;
+      }
+    } else {
+      checkIslandCleared(isl);
+    }
+  }
+}
+
+/* =========================================================================
+   PICKUPS
+   ========================================================================= */
+function updatePickups(dt) {
+  for (const p of pickups) {
+    p.bob += dt * 3;
+    if (dist2(p.x, p.y, player.x, player.y) < 26 * 26) p.collected = true;
+  }
+  const remaining = [];
+  for (const p of pickups) {
+    if (p.collected) { player.gold += p.gold; particles.push(makeSparkle(p.x, p.y)); }
+    else remaining.push(p);
+  }
+  pickups = remaining;
+}
+
+/* =========================================================================
+   SPAWN TIMER
+   ========================================================================= */
+let spawnTimer = 3;
+function updateSpawner(dt) {
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) { spawnRandomEnemy(); spawnTimer = randRange(5, 10); }
+}
+
+/* =========================================================================
+   DOCKING / SHOP
+   ========================================================================= */
+let nearDockIsland = null;
+function updateDockPrompt() {
+  nearDockIsland = null;
+  for (const isl of islands) {
+    if (isl.cleared && dist(player.x, player.y, isl.x, isl.y) < isl.radius + 55) { nearDockIsland = isl; break; }
+  }
+  document.getElementById("dockPrompt").style.display = (nearDockIsland && gameState === "playing") ? "block" : "none";
+}
+function tryDock() {
+  if (gameState !== "playing" || !nearDockIsland) return;
+  openShop(nearDockIsland);
+}
+
+const shopOverlay = document.getElementById("shopOverlay");
+function openShop(isl) {
+  gameState = "shop";
+  player.vx = 0; player.vy = 0;
+  document.getElementById("shopIslandName").textContent = isl.name + " Shipwright";
+  renderShop();
+  shopOverlay.classList.remove("hidden");
+  document.getElementById("dockPrompt").style.display = "none";
+  combatBanner.style.display = "none";
+}
+function closeShop() {
+  if (gameState !== "shop") return;
+  gameState = "playing";
+  shopOverlay.classList.add("hidden");
+}
+document.getElementById("closeShopBtn").addEventListener("click", closeShop);
+
+function renderShop() {
+  document.getElementById("shopGold").textContent = player.gold;
+  const list = document.getElementById("upgradeList");
+  list.innerHTML = "";
+  for (const up of UPGRADES) {
+    const level = player.upgrades[up.key];
+    const maxed = level >= up.maxLevel;
+    const cost = maxed ? 0 : pickCost(up.baseCost, level);
+    const row = document.createElement("div");
+    row.className = "upRow";
+    row.innerHTML = `
+      <div class="upInfo">
+        <div class="name">${up.name} <span style="opacity:0.6;font-weight:normal;">Lv ${level}/${up.maxLevel}</span></div>
+        <div class="desc">${up.desc}</div>
+      </div>
+      <button class="buyBtn" ${maxed || player.gold < cost ? "disabled" : ""}>${maxed ? "MAX" : cost + "g"}</button>
+    `;
+    const btn = row.querySelector("button");
+    if (!maxed) btn.addEventListener("click", () => { buyUpgrade(up.key, cost); });
+    list.appendChild(row);
+  }
+
+  const tierIdx = player.tier;
+  const tierBtn = document.getElementById("tierBuyBtn");
+  const tierName = document.getElementById("tierName");
+  const tierDesc = document.getElementById("tierDesc");
+  const tierRow = document.getElementById("tierRow");
+  if (tierIdx >= SHIP_TIERS.length - 1) {
+    tierRow.style.display = "none";
+  } else {
+    tierRow.style.display = "flex";
+    const next = SHIP_TIERS[tierIdx + 1];
+    tierName.textContent = `Upgrade Ship — ${next.name}`;
+    tierDesc.textContent = `HP ${next.maxHp}, Speed ${Math.round(next.maxSpeed)}, Cannon dmg ${next.cannonDamage}`;
+    tierBtn.textContent = next.nextCost + "g";
+    tierBtn.disabled = player.gold < next.nextCost;
+    tierBtn.onclick = () => buyTier(next.nextCost);
+  }
+}
+
+function buyUpgrade(key, cost) {
+  if (player.gold < cost) return;
+  player.gold -= cost;
+  player.upgrades[key]++;
+  renderShop();
+}
+function buyTier(cost) {
+  if (player.gold < cost) return;
+  player.gold -= cost;
+  player.tier++;
+  const stats = playerStats();
+  player.maxHp = stats.maxHp;
+  player.hp = stats.maxHp;
+  toast(`Your ship is now a ${SHIP_TIERS[player.tier].name}!`);
+  renderShop();
+}
+
+/* =========================================================================
+   HUD
+   ========================================================================= */
+const hpBarInner = document.getElementById("hpBarInner");
+const hpText = document.getElementById("hpText");
+const goldVal = document.getElementById("goldVal");
+const shipNameLabel = document.getElementById("shipNameLabel");
+const combatBanner = document.getElementById("combatBanner");
+
+function drawCoinIcon() {
+  const c = document.getElementById("coinIcon");
+  const g = c.getContext("2d");
+  g.clearRect(0, 0, 16, 16);
+  g.beginPath(); g.arc(8, 8, 6.5, 0, TAU);
+  g.fillStyle = "#f0c85a"; g.fill();
+  g.strokeStyle = "#a97f22"; g.lineWidth = 1.5; g.stroke();
+  g.fillStyle = "#a97f22"; g.font = "bold 8px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText("$", 8, 9);
+}
+drawCoinIcon();
+
+function updateHUD() {
+  const pct = clamp(player.hp / player.maxHp, 0, 1);
+  hpBarInner.style.width = (pct * 100) + "%";
+  hpBarInner.style.background = pct > 0.5 ? "linear-gradient(90deg,#7de37d,#3fa93f)" : pct > 0.25 ? "linear-gradient(90deg,#f0d060,#d99b30)" : "linear-gradient(90deg,#e37d7d,#a93f3f)";
+  hpText.textContent = `${Math.max(0, Math.round(player.hp))}/${Math.round(player.maxHp)}`;
+  goldVal.textContent = player.gold;
+  shipNameLabel.textContent = SHIP_TIERS[player.tier].name;
+
+  let underFire = false;
+  if (gameState === "playing") {
+    for (const pr of projectiles) if (pr.faction === "enemy" && dist2(pr.x, pr.y, player.x, player.y) < 300 * 300) { underFire = true; break; }
+  }
+  combatBanner.style.display = underFire ? "block" : "none";
+}
+
+/* =========================================================================
+   MINIMAP
+   ========================================================================= */
+const minimap = document.getElementById("minimap");
+const mctx = minimap.getContext("2d");
+function drawMinimap() {
+  const mw = minimap.width, mh = minimap.height;
+  mctx.clearRect(0, 0, mw, mh);
+  mctx.fillStyle = "rgba(10,40,60,0.9)";
+  mctx.fillRect(0, 0, mw, mh);
+  const sx = mw / WORLD_W, sy = mh / WORLD_H;
+
+  for (const isl of islands) {
+    mctx.beginPath();
+    mctx.arc(isl.x * sx, isl.y * sy, Math.max(3, isl.radius * sx), 0, TAU);
+    mctx.fillStyle = isl.cleared ? "rgba(120,200,120,0.9)" : "rgba(210,170,90,0.9)";
+    mctx.fill();
+  }
+  mctx.fillStyle = "#e05a5a";
+  for (const e of enemies) {
+    if (e.dead) continue;
+    mctx.beginPath(); mctx.arc(e.x * sx, e.y * sy, 2.2, 0, TAU); mctx.fill();
+  }
+  // viewport rect
+  mctx.strokeStyle = "rgba(255,255,255,0.5)"; mctx.lineWidth = 1;
+  mctx.strokeRect(camX * sx, camY * sy, W * sx, H * sy);
+  // player
+  mctx.save();
+  mctx.translate(player.x * sx, player.y * sy);
+  mctx.rotate(player.angle);
+  mctx.fillStyle = "#f0c85a";
+  mctx.beginPath();
+  mctx.moveTo(5, 0); mctx.lineTo(-4, -3.5); mctx.lineTo(-4, 3.5); mctx.closePath(); mctx.fill();
+  mctx.restore();
+}
+
+/* =========================================================================
+   RENDERING
+   ========================================================================= */
+function worldToScreen(x, y) { return [x - camX, y - camY]; }
+
+function drawWater() {
+  ctx.fillStyle = "#0b3654";
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(255,255,255,0.06)";
+  ctx.lineWidth = 1;
+  const tile = 64;
+  const offset = (worldTime * 14) % tile;
+  const startX = -((camX % tile) + offset);
+  const startY = -(camY % tile);
+  for (let x = startX; x < W; x += tile) {
+    ctx.beginPath();
+    for (let y = 0; y < H + tile; y += 8) {
+      const wobble = Math.sin((y + camY) * 0.02 + worldTime * 1.5) * 3;
+      if (y === 0) ctx.moveTo(x + wobble, y); else ctx.lineTo(x + wobble, y);
+    }
+    ctx.stroke();
+  }
+}
+
+function drawRocks() {
+  for (const r of rocks) {
+    const [sx, sy] = worldToScreen(r.x, r.y);
+    if (sx < -60 || sy < -60 || sx > W + 60 || sy > H + 60) continue;
+    ctx.save();
+    ctx.translate(sx, sy); ctx.rotate(r.rot);
+    ctx.fillStyle = "rgba(0,0,0,0.15)";
+    ctx.beginPath(); ctx.ellipse(2, 4, r.r * 1.1, r.r * 0.7, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = "#6b6f73";
+    ctx.beginPath(); ctx.ellipse(0, 0, r.r, r.r * 0.75, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = "#82868a";
+    ctx.beginPath(); ctx.ellipse(-r.r * 0.25, -r.r * 0.2, r.r * 0.45, r.r * 0.32, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawIsland(isl) {
+  const [sx, sy] = worldToScreen(isl.x, isl.y);
+  if (sx < -isl.radius - 80 || sy < -isl.radius - 80 || sx > W + isl.radius + 80 || sy > H + isl.radius + 80) return;
+  ctx.save();
+  ctx.translate(sx, sy);
+  // shallow water ring
+  ctx.fillStyle = "rgba(120,200,220,0.25)";
+  ctx.beginPath(); ctx.arc(0, 0, isl.radius + 34, 0, TAU); ctx.fill();
+  // sand
+  ctx.fillStyle = "#dcc27f";
+  ctx.beginPath(); ctx.arc(0, 0, isl.radius, 0, TAU); ctx.fill();
+  // land
+  ctx.fillStyle = "#6a9e4f";
+  ctx.beginPath(); ctx.arc(0, 0, isl.radius * 0.72, 0, TAU); ctx.fill();
+  // palm trees
+  const seed = isl.palmSeed;
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * TAU + seed;
+    const r = isl.radius * 0.35;
+    const px = Math.cos(a) * r, py = Math.sin(a) * r;
+    ctx.strokeStyle = "#5a3a1e"; ctx.lineWidth = 4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(px, py + 10); ctx.lineTo(px + 2, py - 8); ctx.stroke();
+    ctx.fillStyle = "#3f7d2e";
+    for (let f = 0; f < 5; f++) {
+      const fa = (f / 5) * TAU;
+      ctx.beginPath();
+      ctx.ellipse(px + 2 + Math.cos(fa) * 6, py - 8 + Math.sin(fa) * 6, 7, 3, fa, 0, TAU);
+      ctx.fill();
+    }
+  }
+  // cleared/garrison ring indicator
+  ctx.strokeStyle = isl.cleared ? "rgba(120,230,120,0.8)" : "rgba(230,110,110,0.85)";
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, 0, isl.radius + 34, 0, TAU); ctx.stroke();
+  ctx.restore();
+
+  // island name
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  ctx.font = "12px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(isl.name, sx, sy - isl.radius - 44);
+
+  // shore cannons
+  for (const c of isl.cannons) {
+    if (c.hp <= 0) continue;
+    const [cx, cy] = worldToScreen(c.x, c.y);
+    ctx.fillStyle = "#3b2a1e";
+    ctx.beginPath(); ctx.arc(cx, cy, 9, 0, TAU); ctx.fill();
+    ctx.fillStyle = "#151010";
+    ctx.beginPath(); ctx.arc(cx, cy, 5, 0, TAU); ctx.fill();
+    drawHpPip(cx, cy - 16, c.hp / c.maxHp);
+  }
+}
+
+function drawShip(ship, colors, isPlayer) {
+  const [sx, sy] = worldToScreen(ship.x, ship.y);
+  const length = colors.length, width = colors.width;
+  let scaleY = 1, alpha = 1;
+  if (ship.sinking) {
+    const t = 1 - (ship.sinkT / 1.4);
+    scaleY = 1 - t * 0.85;
+    alpha = 1 - t;
+  }
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(sx, sy);
+  ctx.rotate(ship.angle);
+  ctx.scale(1, scaleY);
+
+  // wake
+  if (!ship.sinking) {
+    ctx.fillStyle = "rgba(255,255,255,0.18)";
+    ctx.beginPath(); ctx.ellipse(-length * 0.55, 0, length * 0.35, width * 0.4, 0, 0, TAU); ctx.fill();
+  }
+
+  // hull
+  ctx.fillStyle = colors.hull;
+  ctx.beginPath();
+  ctx.moveTo(length / 2, 0);
+  ctx.quadraticCurveTo(length * 0.32, -width / 2, -length / 2, -width / 2.2);
+  ctx.quadraticCurveTo(-length / 2 - 5, 0, -length / 2, width / 2.2);
+  ctx.quadraticCurveTo(length * 0.32, width / 2, length / 2, 0);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = 1.5; ctx.stroke();
+
+  // deck
+  ctx.fillStyle = colors.deck;
+  ctx.beginPath(); ctx.ellipse(0, 0, length * 0.28, width * 0.32, 0, 0, TAU); ctx.fill();
+
+  // sail (mast)
+  ctx.fillStyle = "#e9e2cf";
+  ctx.beginPath(); ctx.ellipse(-length * 0.05, 0, width * 0.22, width * 0.55, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,0.2)"; ctx.stroke();
+
+  // cannons (side protrusions)
+  ctx.fillStyle = "#2a2a2a";
+  const cCount = isPlayer ? 3 : 2;
+  for (let i = 0; i < cCount; i++) {
+    const t = (i / (cCount - 1 || 1)) - 0.5;
+    const cx = t * length * 0.55;
+    ctx.fillRect(cx - 2, -width / 2 - 5, 4, 5);
+    ctx.fillRect(cx - 2, width / 2, 4, 5);
+  }
+
+  // bow flourish for player
+  if (isPlayer) {
+    ctx.fillStyle = "#f0c85a";
+    ctx.beginPath(); ctx.arc(length / 2 - 3, 0, 3, 0, TAU); ctx.fill();
+  }
+
+  ctx.restore();
+
+  if (!ship.sinking) drawHpPip(sx, sy - width - 12, ship.hp / ship.maxHp, isPlayer);
+}
+
+function drawHpPip(sx, sy, pct, big) {
+  const w = big ? 34 : 26, h = big ? 5 : 4;
+  ctx.fillStyle = "rgba(0,0,0,0.5)";
+  ctx.fillRect(sx - w / 2, sy, w, h);
+  ctx.fillStyle = pct > 0.5 ? "#5fd15f" : pct > 0.25 ? "#e0c04f" : "#e05a5a";
+  ctx.fillRect(sx - w / 2, sy, w * clamp(pct, 0, 1), h);
+}
+
+function drawProjectiles() {
+  for (const pr of projectiles) {
+    const [sx, sy] = worldToScreen(pr.x, pr.y);
+    ctx.fillStyle = pr.faction === "player" ? "#1a1a1a" : "#3a1414";
+    ctx.beginPath(); ctx.arc(sx, sy, 3.4, 0, TAU); ctx.fill();
+  }
+}
+
+function drawPickups() {
+  for (const p of pickups) {
+    const [sx, sy] = worldToScreen(p.x, p.y);
+    const bobY = Math.sin(p.bob) * 3;
+    ctx.save();
+    ctx.translate(sx, sy + bobY);
+    ctx.fillStyle = "#f0c85a";
+    ctx.beginPath(); ctx.arc(0, 0, 6, 0, TAU); ctx.fill();
+    ctx.strokeStyle = "#a97f22"; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    const [sx, sy] = worldToScreen(p.x, p.y);
+    const a = clamp(p.life / p.maxLife, 0, 1);
+    if (p.type === "smoke") {
+      ctx.fillStyle = `rgba(180,180,180,${a * 0.55})`;
+      ctx.beginPath(); ctx.arc(sx, sy, p.r, 0, TAU); ctx.fill();
+    } else if (p.type === "splash") {
+      ctx.strokeStyle = `rgba(210,235,245,${a})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sx, sy, p.r, 0, TAU); ctx.stroke();
+    } else if (p.type === "explosion") {
+      ctx.fillStyle = `rgba(255,150,60,${a * 0.8})`;
+      ctx.beginPath(); ctx.arc(sx, sy, p.r * 0.6, 0, TAU); ctx.fill();
+      ctx.strokeStyle = `rgba(255,220,120,${a})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sx, sy, p.r, 0, TAU); ctx.stroke();
+    } else if (p.type === "sparkle") {
+      ctx.fillStyle = `rgba(255,225,140,${a})`;
+      ctx.beginPath(); ctx.arc(sx, sy, 2, 0, TAU); ctx.fill();
+    }
+  }
+}
+
+function render() {
+  camX = clamp(player.x - W / 2, -200, WORLD_W - W + 200);
+  camY = clamp(player.y - H / 2, -200, WORLD_H - H + 200);
+  ctx.save();
+  if (shake > 0.1) { ctx.translate(randRange(-shake, shake), randRange(-shake, shake)); }
+
+  drawWater();
+  drawRocks();
+  for (const isl of islands) drawIsland(isl);
+  drawPickups();
+  for (const isl of islands) for (const g of isl.guardShips) if (!g.dead) drawShip(g, { ...ENEMY_TIERS[g.tierIdx] }, false);
+  for (const e of enemies) drawShip(e, { ...ENEMY_TIERS[e.tierIdx] }, false);
+  drawShip(player, playerStats(), true);
+  drawProjectiles();
+  drawParticles();
+
+  ctx.restore();
+}
+
+/* =========================================================================
+   MAIN LOOP
+   ========================================================================= */
+let lastT = performance.now();
+function loop(now) {
+  let dt = (now - lastT) / 1000;
+  lastT = now;
+  dt = Math.min(dt, 0.05);
+  requestAnimationFrame(loop);
+
+  if (gameState === "playing") {
+    worldTime += dt;
+    updatePlayer(dt);
+    updateEnemies(dt);
+    updateProjectiles(dt);
+    updatePickups(dt);
+    updateParticles(dt);
+    updateSpawner(dt);
+    updateDockPrompt();
+    shake = Math.max(0, shake - dt * 14);
+  } else if (gameState === "shop" || gameState === "respawning" || gameState === "start") {
+    updateParticles(dt);
+  }
+
+  if (gameState !== "start") {
+    render();
+    updateHUD();
+    drawMinimap();
+  }
+}
+
+/* =========================================================================
+   START
+   ========================================================================= */
+document.getElementById("setSailBtn").addEventListener("click", () => {
+  document.getElementById("startScreen").classList.add("hidden");
+  genWorld();
+  player.tier = 0;
+  const stats = playerStats();
+  player.maxHp = stats.maxHp; player.hp = stats.maxHp; player.gold = 0;
+  player.x = WORLD_W / 2; player.y = WORLD_H / 2; player.angle = -Math.PI / 2;
+  player.vx = 0; player.vy = 0; player.invuln = 1.5;
+  enemies = []; projectiles = []; pickups = []; particles = [];
+  for (let i = 0; i < 5; i++) spawnRandomEnemy();
+  gameState = "playing";
+});
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
